@@ -105,43 +105,44 @@
                                 <DataTemplate>
                                     <Border Padding="5"
                                             ToolTip="{Binding DisplayName}">
-                                        <Grid>
 
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="*"/>
-                                                <ColumnDefinition Width="Auto"/>
-                                            </Grid.ColumnDefinitions>
+                                        <Border.ContextMenu>
+                                            <ContextMenu
+                                                DataContext="{Binding PlacementTarget.DataContext,
+                                                                      RelativeSource={RelativeSource Self}}"
+                                                Opened="CubeContextMenu_Opened">
 
-                                            <TextBlock Text="{Binding DisplayName}"
-                                                       Grid.Column="0"
-                                                       FontWeight="SemiBold"
-                                                       TextTrimming="CharacterEllipsis"
-                                                       VerticalAlignment="Center"/>
+                                                <MenuItem Header="Info"
+                                                          Click="CubeInfo_Click">
+                                                    <MenuItem.Icon>
+                                                        <Image Source="/Media/Icons/Info.png"
+                                                               Width="18"
+                                                               Height="18"/>
+                                                    </MenuItem.Icon>
+                                                </MenuItem>
 
-                                            <StackPanel Margin="5,0,0,0"
-                                                        Grid.Column="1"
-                                                        Orientation="Horizontal">
+                                                <MenuItem Tag="CanvasMembership"
+                                                          Header="Add to canvas"
+                                                          Click="ToggleCanvasCube_Click"/>
 
-                                                <Button Margin="0,0,5,0"
-                                                        Padding="5,2"
-                                                        Style="{StaticResource ToolButtonStyle}"
-                                                        Click="CubeInfo_Click">
-                                                    <Image Source="/Media/Icons/Info.png"
-                                                           Height="18"
-                                                           Width="18"/>
-                                                </Button>
+                                                <Separator/>
 
-                                                <Button Padding="5,2"
-                                                        Style="{StaticResource ToolButtonStyle}"
-                                                        Click="RemoveCube_Click">
-                                                    <Image Source="/Media/Icons/TrashCan.png"
-                                                           Height="18"
-                                                           Width="18"/>
-                                                </Button>
+                                                <MenuItem Header="Remove from project"
+                                                          Click="RemoveCube_Click">
+                                                    <MenuItem.Icon>
+                                                        <Image Source="/Media/Icons/TrashCan.png"
+                                                               Width="18"
+                                                               Height="18"/>
+                                                    </MenuItem.Icon>
+                                                </MenuItem>
 
-                                            </StackPanel>
+                                            </ContextMenu>
+                                        </Border.ContextMenu>
 
-                                        </Grid>
+                                        <TextBlock Text="{Binding DisplayName}"
+                                                   FontWeight="SemiBold"
+                                                   TextTrimming="CharacterEllipsis"
+                                                   VerticalAlignment="Center"/>
                                     </Border>
                                 </DataTemplate>
                             </ListBox.ItemTemplate>
@@ -197,6 +198,11 @@
             <Grid Grid.Column="1"
                   Margin="5">
 
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+                
                 <Grid.ColumnDefinitions>
                     <!-- Image viewer -->
                     <ColumnDefinition Width="2*"/>
@@ -205,14 +211,91 @@
                     <ColumnDefinition Width="2*"/>
                 </Grid.ColumnDefinitions>
 
+                <Grid Grid.Row="0"
+                      Grid.Column="0"
+                      Margin="4,0">
+
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+
+                    <TextBlock x:Name="CurrentWavelengthLabel"
+                               Grid.Row="0"
+                               Grid.Column="0"
+                               Grid.ColumnSpan="5"
+                               Text="No canvas cubes"
+                               HorizontalAlignment="Center"
+                               Margin="0,0,0,3"/>
+
+                    <TextBlock x:Name="MinimumWavelengthLabel"
+                               Grid.Row="1"
+                               Grid.Column="0"
+                               Text="Min: —"
+                               VerticalAlignment="Center"
+                               Margin="0,0,6,0"/>
+
+                    <Button x:Name="PreviousBandButton"
+                            Grid.Row="1"
+                            Grid.Column="1"
+                            Content="‹"
+                            Width="30"
+                            Height="30"
+                            Padding="0"
+                            Style="{StaticResource ToolButtonStyle}"
+                            ToolTip="Previous band"
+                            Click="PreviousBand_Click"/>
+
+                    <Slider x:Name="SharedBandSlider"
+                            Grid.Row="1"
+                            Grid.Column="2"
+                            Minimum="0"
+                            Maximum="0"
+                            Value="0"
+                            TickFrequency="1"
+                            IsSnapToTickEnabled="False"
+                            SmallChange="1"
+                            LargeChange="8"
+                            VerticalAlignment="Center"
+                            ValueChanged="SharedBandSlider_ValueChanged"
+                            ToolTip="Band index shared by all canvas cubes"/>
+
+                    <Button x:Name="NextBandButton"
+                            Grid.Row="1"
+                            Grid.Column="3"
+                            Content="›"
+                            Width="30"
+                            Height="30"
+                            Padding="0"
+                            Style="{StaticResource ToolButtonStyle}"
+                            ToolTip="Next band"
+                            Click="NextBand_Click"/>
+
+                    <TextBlock x:Name="MaximumWavelengthLabel"
+                               Grid.Row="1"
+                               Grid.Column="4"
+                               Text="Max: —"
+                               VerticalAlignment="Center"
+                               Margin="6,0,0,0"/>
+                </Grid>
 
                 <!-- IMAGE VIEWER -->
-                <controls:ImageViewer x:Name="Viewer" 
+                <controls:CubeCanvas x:Name="CubeCanvasView" 
+                                      Grid.Row="1"
                                       Grid.Column="0"/>
 
 
                 <!-- RIGHT SIDE -->
-                <Grid Grid.Column="1"
+                <Grid Grid.Row="1"
+                      Grid.Column="1"
                       Margin="5,0,0,0">
 
                     <Grid.RowDefinitions>

@@ -11,6 +11,16 @@ namespace HSIApp.ViewModels
 
         public ObservableCollection<LoadedCube> Cubes { get; } = new();
 
+        public ObservableCollection<LoadedCube> CanvasCubes { get; } = new();
+
+        private int canvasBandIndex;
+
+        public int CanvasBandIndex
+        {
+            get => canvasBandIndex;
+            set => SetProperty(ref canvasBandIndex, value);
+        }
+
         public LoadedCube? ActiveCube
         {
             get => activeCube;
@@ -40,7 +50,46 @@ namespace HSIApp.ViewModels
         public void AddCube(LoadedCube cube)
         {
             Cubes.Add(cube);
+
+            if (CanvasCubes.Count == 0 ||
+                HaveMatchingWavelengths(CanvasCubes[0], cube))
+            {
+                CanvasCubes.Add(cube);
+            }
+
             ActiveCube = cube;
+        }
+
+        public bool ToggleCanvasCube(LoadedCube cube)
+        {
+            if (!Cubes.Contains(cube))
+                return false;
+
+            if (CanvasCubes.Contains(cube))
+            {
+                CanvasCubes.Remove(cube);
+                return false;
+            }
+
+            if (CanvasCubes.Count > 0 &&
+                !HaveMatchingWavelengths(CanvasCubes[0], cube))
+            {
+                return false;
+            }
+
+            CanvasCubes.Add(cube);
+            return true;
+        }
+
+        private static bool HaveMatchingWavelengths(
+            LoadedCube first,
+            LoadedCube second)
+        {
+            double[] firstWavelengths = first.Cube.Metadata.Wavelengths;
+            double[] secondWavelengths = second.Cube.Metadata.Wavelengths;
+
+            return firstWavelengths.Length == secondWavelengths.Length &&
+                   firstWavelengths.SequenceEqual(secondWavelengths);
         }
 
         public void RemoveCube(LoadedCube cube)
@@ -53,6 +102,7 @@ namespace HSIApp.ViewModels
             bool wasActive = ActiveCube == cube;
 
             Cubes.Remove(cube);
+            CanvasCubes.Remove(cube);
 
             if (!wasActive)
                 return;

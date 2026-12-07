@@ -1,0 +1,44 @@
+﻿<UserControl x:Class="HSIApp.Controls.CubeCanvas"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <Grid>
+        <Border x:Name="ImageViewport"
+                Background="Transparent"
+                BorderBrush="Gray"
+                BorderThickness="1"
+                ClipToBounds="True"
+                SizeChanged="ImageViewport_SizeChanged"
+                MouseWheel="ImageViewport_MouseWheel"
+                MouseDown="ImageViewport_MouseDown"
+                MouseMove="ImageViewport_MouseMove"
+                MouseUp="ImageViewport_MouseUp">
+
+            <Canvas x:Name="TileCanvas"
+                    HorizontalAlignment="Left"
+                    VerticalAlignment="Top"
+                    RenderTransformOrigin="0,0">
+
+                <Canvas.RenderTransform>
+                    <TransformGroup>
+                        <ScaleTransform x:Name="CanvasScale"
+                                        ScaleX="1"
+                                        ScaleY="1"/>
+                        <TranslateTransform x:Name="CanvasTranslation"
+                                            X="0"
+                                            Y="0"/>
+                    </TransformGroup>
+                </Canvas.RenderTransform>
+
+            </Canvas>
+        </Border>
+
+        <Button Content="Fit all"
+                HorizontalAlignment="Right"
+                VerticalAlignment="Top"
+                Margin="8"
+                Padding="8,4"
+                ToolTip="Fit every cube tile in the canvas"
+                Click="FitAllButton_Click"/>
+    </Grid>
+</UserControl>
