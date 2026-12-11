@@ -33,22 +33,47 @@
             </Canvas>
         </Border>
 
-        <Button Content="Fit all"
-                HorizontalAlignment="Right"
-                VerticalAlignment="Top"
-                Margin="8"
-                Padding="8,4"
-                ToolTip="Fit every cube tile in the canvas"
-                Click="FitAllButton_Click"/>
+        <StackPanel HorizontalAlignment="Right"
+            VerticalAlignment="Top"
+            Margin="8">
 
-        <ToggleButton x:Name="RectangleToolButton"
-              HorizontalAlignment="Left"
-              VerticalAlignment="Top"
-              Margin="8"
-              Padding="8,4"
-              Content="Draw rectangle"
-              ToolTip="When enabled, drag on empty image space to create a rectangle. Existing rectangles can always be edited."
-              Checked="RectangleToolButton_Checked"
-              Unchecked="RectangleToolButton_Unchecked"/>
+            <ToggleButton x:Name="NormalSelectionButton"
+                  Style="{StaticResource ToolToggleButtonStyle}"
+                  IsChecked="True"
+                  ToolTip="Normal selection"
+                  Click="SelectionToolButton_Click">
+                <Image Source="/Media/Icons/SelectAll.png"
+               Width="20"
+               Height="20"/>
+            </ToggleButton>
+
+            <ToggleButton x:Name="RectangleModeButton"
+                  Style="{StaticResource ToolToggleButtonStyle}"
+                  ToolTip="Draw rectangles"
+                  Click="SelectionToolButton_Click">
+                <Image Source="/Media/Icons/RectangleSelection.png"
+               Width="20"
+               Height="20"/>
+            </ToggleButton>
+
+            <ToggleButton x:Name="PolygonModeButton"
+                  Style="{StaticResource ToolToggleButtonStyle}"
+                  ToolTip="Draw closed polygons"
+                  Click="SelectionToolButton_Click">
+                <Image Source="/Media/Icons/MultipointSelection.png"
+               Width="20"
+               Height="20"/>
+            </ToggleButton>
+
+            <Separator Margin="2,6"/>
+
+            <Button Style="{StaticResource ToolButtonStyle}"
+            ToolTip="Fit all cubes"
+            Click="FitAllButton_Click">
+                <Image Source="/Media/Icons/FitImage.png"
+               Width="20"
+               Height="20"/>
+            </Button>
+        </StackPanel>
     </Grid>
 </UserControl>

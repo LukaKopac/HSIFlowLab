@@ -15,6 +15,8 @@ namespace HSIApp.ViewModels
 
         public ObservableCollection<ImageRegionSelection> Regions { get; } = new();
 
+        public ObservableCollection<ImageRegionSelection> SelectedRegions { get; } = new();
+
         private int canvasBandIndex;
 
         public int CanvasBandIndex
@@ -110,7 +112,7 @@ namespace HSIApp.ViewModels
                 .Where(region => region.CubeId == cube.Id)
                 .ToList())
             {
-                Regions.Remove(region);
+                RemoveRegion(region);
             }
 
             if (!wasActive)
@@ -120,6 +122,77 @@ namespace HSIApp.ViewModels
                 Cubes.Count == 0
                     ? null
                     : Cubes[Math.Min(index, Cubes.Count - 1)];
+        }
+
+        public void ClearRegionSelection()
+        {
+            foreach (ImageRegionSelection region in SelectedRegions.ToList())
+                region.IsSelected = false;
+
+            SelectedRegions.Clear();
+        }
+
+        public void SelectRegion(
+            ImageRegionSelection region,
+            bool addOrToggle)
+        {
+            if (!Regions.Contains(region))
+                return;
+
+            if (!addOrToggle)
+            {
+                bool alreadySelected = SelectedRegions.Contains(region);
+                ClearRegionSelection();
+
+                if (alreadySelected)
+                {
+                    region.IsSelected = true;
+                    SelectedRegions.Add(region);
+                }
+                else
+                {
+                    region.IsSelected = true;
+                    SelectedRegions.Add(region);
+                }
+
+                return;
+            }
+
+            if (SelectedRegions.Remove(region))
+            {
+                region.IsSelected = false;
+            }
+            else
+            {
+                region.IsSelected = true;
+                SelectedRegions.Add(region);
+            }
+        }
+
+        public void SelectRegions(
+            IEnumerable<ImageRegionSelection> regions,
+            bool addToExisting)
+        {
+            if (!addToExisting)
+                ClearRegionSelection();
+
+            foreach (ImageRegionSelection region in regions.Distinct())
+            {
+                if (Regions.Contains(region) &&
+                    !SelectedRegions.Contains(region))
+                {
+                    region.IsSelected = true;
+                    SelectedRegions.Add(region);
+                }
+            }
+        }
+
+        public void RemoveRegion(ImageRegionSelection region)
+        {
+            if (SelectedRegions.Remove(region))
+                region.IsSelected = false;
+
+            Regions.Remove(region);
         }
     }
 }

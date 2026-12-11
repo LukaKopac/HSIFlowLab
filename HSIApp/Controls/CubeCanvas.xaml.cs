@@ -4,6 +4,7 @@ using System.Collections.Specialized;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Controls.Primitives;
 
 namespace HSIApp.Controls
 {
@@ -26,6 +27,11 @@ namespace HSIApp.Controls
         private double panStartY;
 
         public bool IsInteractive { get; set; } = true;
+
+        private bool updatingToolButtons;
+
+        public CanvasToolMode CurrentToolMode { get; private set; }
+            = CanvasToolMode.NormalSelection;
 
         public event Action<LoadedCube, int, int>? PixelHovered;
         public event Action? PixelHoverEnded;
@@ -85,8 +91,7 @@ namespace HSIApp.Controls
                     DataContext = cube
                 };
 
-                tile.IsRectangleToolActive =
-                    RectangleToolButton.IsChecked == true;
+                tile.ToolMode = CurrentToolMode;
 
                 tile.RegionCreated += Tile_RegionCreated;
 
@@ -110,6 +115,11 @@ namespace HSIApp.Controls
                 tile.RegionDeleted += Tile_RegionDeleted;
                 tile.RegionSpectrumRequested += Tile_RegionSpectrumRequested;
                 tile.RegionMaskRequested += Tile_RegionMaskRequested;
+                tile.RegionSelectionRequested += Tile_RegionSelectionRequested;
+                tile.RegionMarqueeSelectionRequested +=
+                    Tile_RegionMarqueeSelectionRequested;
+                tile.RegionSelectionClearRequested +=
+                    Tile_RegionSelectionClearRequested;
 
                 tiles[cube.Id] = tile;
                 TileCanvas.Children.Add(tile);
@@ -139,6 +149,11 @@ namespace HSIApp.Controls
                 tile.RegionDeleted -= Tile_RegionDeleted;
                 tile.RegionSpectrumRequested -= Tile_RegionSpectrumRequested;
                 tile.RegionMaskRequested -= Tile_RegionMaskRequested;
+                tile.RegionSelectionRequested -= Tile_RegionSelectionRequested;
+                tile.RegionMarqueeSelectionRequested -=
+                    Tile_RegionMarqueeSelectionRequested;
+                tile.RegionSelectionClearRequested -=
+                    Tile_RegionSelectionClearRequested;
 
                 if (markersByCube.TryGetValue(
                         cubeId,
@@ -425,6 +440,7 @@ namespace HSIApp.Controls
                 return;
 
             project.Regions.Add(region);
+            project.SelectRegion(region, addOrToggle: false);
         }
 
         private void Regions_CollectionChanged(
@@ -444,29 +460,57 @@ namespace HSIApp.Controls
             }
         }
 
-        private void RectangleToolButton_Checked(
+        private void SelectionToolButton_Click(
             object sender,
             RoutedEventArgs e)
         {
-            SetRectangleToolActive(true);
+            if (updatingToolButtons)
+                return;
+
+            if (ReferenceEquals(sender, NormalSelectionButton))
+            {
+                SetToolMode(CanvasToolMode.NormalSelection);
+            }
+            else if (ReferenceEquals(sender, RectangleModeButton))
+            {
+                SetToolMode(
+                    CurrentToolMode == CanvasToolMode.DrawRectangle
+                        ? CanvasToolMode.NormalSelection
+                        : CanvasToolMode.DrawRectangle);
+            }
+            else if (ReferenceEquals(sender, PolygonModeButton))
+            {
+                SetToolMode(
+                    CurrentToolMode == CanvasToolMode.DrawPolygon
+                        ? CanvasToolMode.NormalSelection
+                        : CanvasToolMode.DrawPolygon);
+            }
         }
 
-        private void RectangleToolButton_Unchecked(
-            object sender,
-            RoutedEventArgs e)
+        private void SetToolMode(CanvasToolMode mode)
         {
-            SetRectangleToolActive(false);
-        }
+            updatingToolButtons = true;
 
-        private void SetRectangleToolActive(bool active)
-        {
+            CurrentToolMode = mode;
+
+            NormalSelectionButton.IsChecked =
+                mode == CanvasToolMode.NormalSelection;
+
+            RectangleModeButton.IsChecked =
+                mode == CanvasToolMode.DrawRectangle;
+
+            PolygonModeButton.IsChecked =
+                mode == CanvasToolMode.DrawPolygon;
+
             foreach (CubeTile tile in tiles.Values)
-                tile.IsRectangleToolActive = active;
+                tile.ToolMode = mode;
+
+            updatingToolButtons = false;
         }
 
         private void Tile_RegionDeleted(ImageRegionSelection region)
         {
-            project?.Regions.Remove(region);
+            project?.RemoveRegion(region);
         }
 
         private void Tile_RegionSpectrumRequested(ImageRegionSelection region)
@@ -477,6 +521,25 @@ namespace HSIApp.Controls
         private void Tile_RegionMaskRequested(ImageRegionSelection region)
         {
             RegionMaskRequested?.Invoke(region);
+        }
+
+        private void Tile_RegionSelectionRequested(
+            ImageRegionSelection region,
+            bool addOrToggle)
+        {
+            project?.SelectRegion(region, addOrToggle);
+        }
+
+        private void Tile_RegionMarqueeSelectionRequested(
+            IReadOnlyList<ImageRegionSelection> regions,
+            bool addToExisting)
+        {
+            project?.SelectRegions(regions, addToExisting);
+        }
+
+        private void Tile_RegionSelectionClearRequested()
+        {
+            project?.ClearRegionSelection();
         }
     }
 }

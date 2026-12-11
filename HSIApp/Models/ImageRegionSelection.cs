@@ -21,12 +21,39 @@ namespace HSIApp.Models
     public sealed class ImageRegionSelection : INotifyPropertyChanged
     {
         private Point[] vertices = Array.Empty<Point>();
+        private bool isSelected;
+        private bool isLocked;
 
         public Guid Id { get; } = Guid.NewGuid();
 
         public Guid CubeId { get; init; }
 
         public ImageRegionShape Shape { get; init; }
+        public bool IsSelected
+        {
+            get => isSelected;
+            set
+            {
+                if (isSelected == value)
+                    return;
+
+                isSelected = value;
+                OnPropertyChanged();
+            }
+        }
+
+        public bool IsLocked
+        {
+            get => isLocked;
+            set
+            {
+                if (isLocked == value)
+                    return;
+
+                isLocked = value;
+                OnPropertyChanged();
+            }
+        }
 
         public IReadOnlyList<Point> Vertices => vertices;
 

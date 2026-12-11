@@ -41,10 +41,12 @@ namespace HSIApp.Controls
 
         private readonly Dictionary<ImageRegionSelection, Polygon> regionShapes = new();
 
-        private bool isRectangleToolActive;
         private bool isDrawingRectangle;
         private Point rectangleStart;
         private Polygon? rectanglePreview;
+        private bool isDrawingMarquee;
+        private Point marqueeStart;
+        private Rectangle? marqueePreview;
 
         private readonly Dictionary<ImageRegionSelection, List<Ellipse>>
             regionHandles = new();
@@ -54,6 +56,9 @@ namespace HSIApp.Controls
         private int activeResizeCorner = -1;
         private Point dragStartImage;
         private Point[] verticesAtDragStart = Array.Empty<Point>();
+
+        private readonly Dictionary<ImageRegionSelection, Point[]>
+            verticesAtMoveStart = new();
 
         public int BandIndex
         {
@@ -70,12 +75,16 @@ namespace HSIApp.Controls
         public event Action<ImageRegionSelection>? RegionDeleted;
         public event Action<ImageRegionSelection>? RegionSpectrumRequested;
         public event Action<ImageRegionSelection>? RegionMaskRequested;
+        public event Action<ImageRegionSelection, bool>? RegionSelectionRequested;
 
-        public bool IsRectangleToolActive
-        {
-            get => isRectangleToolActive;
-            set => isRectangleToolActive = value;
-        }
+        public event Action<
+            IReadOnlyList<ImageRegionSelection>,
+            bool>? RegionMarqueeSelectionRequested;
+
+        public event Action? RegionSelectionClearRequested;
+
+        public CanvasToolMode ToolMode { get; set; }
+             = CanvasToolMode.NormalSelection;
 
         public CubeTile()
         {
@@ -179,6 +188,20 @@ namespace HSIApp.Controls
                 return;
             }
 
+            if (isDrawingMarquee)
+            {
+                if (TryGetImageCoordinate(
+                        e.GetPosition(BandImage),
+                        clampToImage: true,
+                        out Point currentPoint))
+                {
+                    UpdateMarqueePreview(currentPoint);
+                }
+
+                e.Handled = true;
+                return;
+            }
+
             if ((isMovingRegion || activeResizeCorner >= 0) &&
                 selectedRegion != null &&
                 Cube != null &&
@@ -234,10 +257,16 @@ namespace HSIApp.Controls
             }
 
             if (regionAtPoint != null)
-                SelectRegion(regionAtPoint);
+            {
+                if (!regionAtPoint.IsSelected)
+                    RegionSelectionRequested?.Invoke(regionAtPoint, false);
+            }
+            else
+            {
+                RegionSelectionClearRequested?.Invoke();
+            }
 
-            ImageRegionSelection? targetRegion =
-                regionAtPoint ?? selectedRegion;
+            ImageRegionSelection? targetRegion = regionAtPoint;
 
             var menu = new ContextMenu();
 
@@ -262,17 +291,50 @@ namespace HSIApp.Controls
                 maskItem.Click += (_, _) =>
                     RegionMaskRequested?.Invoke(region);
 
+                var lockItem = new MenuItem
+                {
+                    Header = region.IsLocked ? "Unlock shape" : "Lock shape"
+                };
+
+                lockItem.Click += (_, _) =>
+                {
+                    region.IsLocked = !region.IsLocked;
+                    lockItem.Header = region.IsLocked ? "Unlock shape" : "Lock shape";
+                };
+
+                ImageRegionSelection[] selectedUnlockedRegions = regionShapes.Keys
+                    .Where(candidate => candidate.IsSelected && !candidate.IsLocked)
+                    .ToArray();
+
+                bool deleteSelection =
+                    region.IsSelected && selectedUnlockedRegions.Length > 1;
+
                 var deleteItem = new MenuItem
                 {
-                    Header = "Delete rectangle"
+                    Header = deleteSelection ? "Delete selected shapes" : "Delete shape",
+                    IsEnabled = deleteSelection
+                        ? selectedUnlockedRegions.Length > 0
+                        : !region.IsLocked
                 };
 
                 deleteItem.Click += (_, _) =>
-                    RegionDeleted?.Invoke(region);
+                {
+                    ImageRegionSelection[] regionsToDelete = region.IsSelected
+                        ? regionShapes.Keys
+                            .Where(candidate => candidate.IsSelected && !candidate.IsLocked)
+                            .ToArray()
+                        : !region.IsLocked
+                            ? new[] { region }
+                            : Array.Empty<ImageRegionSelection>();
+
+                    foreach (ImageRegionSelection candidate in regionsToDelete)
+                        RegionDeleted?.Invoke(candidate);
+                };
 
                 menu.Items.Add(extractRegionItem);
                 menu.Items.Add(maskItem);
                 menu.Items.Add(new Separator());
+                menu.Items.Add(lockItem);
                 menu.Items.Add(deleteItem);
             }
             else
@@ -542,15 +604,17 @@ namespace HSIApp.Controls
                     imageLeft + point.X * scale,
                     imageTop + point.Y * scale)));
 
-            bool isSelected = ReferenceEquals(region, selectedRegion);
+            bool isSelected = region.IsSelected;
 
-            shape.Stroke = isSelected
-                ? Brushes.Orange
-                : Brushes.DodgerBlue;
+            shape.Stroke = region.IsLocked
+                ? Brushes.Gray
+                : isSelected
+                    ? Brushes.Orange
+                    : Brushes.DodgerBlue;
 
             shape.StrokeThickness = isSelected ? 2.5 : 2;
 
-            if (!isSelected)
+            if (!isSelected || region.IsLocked)
             {
                 RemoveRegionHandles(region);
                 return;
@@ -611,21 +675,6 @@ namespace HSIApp.Controls
 
             foreach (Ellipse handle in handles)
                 RegionCanvas.Children.Remove(handle);
-        }
-
-        private void SelectRegion(ImageRegionSelection? region)
-        {
-            ImageRegionSelection? previous = selectedRegion;
-            selectedRegion = region;
-
-            if (previous != null)
-                UpdateRegionShape(previous);
-
-            if (selectedRegion != null)
-            {
-                UpdateRegionShape(selectedRegion);
-                Focus();
-            }
         }
 
         private int FindResizeCorner(
@@ -698,13 +747,36 @@ namespace HSIApp.Controls
                 return;
             }
 
+            Keyboard.Focus(this);
+
+            bool addOrToggle =
+                (Keyboard.Modifiers & ModifierKeys.Control) != 0;
+
             ImageRegionSelection? hitRegion = FindRegionAt(imagePoint);
 
-            // Existing regions remain selectable, movable, and resizable
-            // whether or not the drawing tool is enabled.
             if (hitRegion != null)
             {
-                SelectRegion(hitRegion);
+                // Ctrl-click changes selection membership and does not start a drag.
+                if (addOrToggle)
+                {
+                    RegionSelectionRequested?.Invoke(hitRegion, true);
+                    e.Handled = true;
+                    return;
+                }
+
+                // Select an unselected shape. The project selection handler runs
+                // immediately and makes this the only selected shape.
+                if (!hitRegion.IsSelected)
+                    RegionSelectionRequested?.Invoke(hitRegion, false);
+
+                selectedRegion = hitRegion;
+
+                // A locked shape can be selected, but it cannot be moved or resized.
+                if (hitRegion.IsLocked)
+                {
+                    e.Handled = true;
+                    return;
+                }
 
                 activeResizeCorner = FindResizeCorner(
                     hitRegion,
@@ -714,39 +786,104 @@ namespace HSIApp.Controls
                 dragStartImage = imagePoint;
                 verticesAtDragStart = hitRegion.Vertices.ToArray();
 
+                verticesAtMoveStart.Clear();
+
+                if (isMovingRegion)
+                {
+                    foreach (ImageRegionSelection selected in regionShapes.Keys
+                                 .Where(region => region.IsSelected && !region.IsLocked))
+                    {
+                        verticesAtMoveStart[selected] = selected.Vertices.ToArray();
+                    }
+                }
+
                 CaptureMouse();
                 e.Handled = true;
                 return;
             }
 
-            SelectRegion(null);
-
-            // The toggle controls only creation of a new rectangle.
-            if (!IsRectangleToolActive)
-                return;
-
-            rectangleStart = imagePoint;
-            isDrawingRectangle = true;
-
-            rectanglePreview = new Polygon
+            if (ToolMode == CanvasToolMode.NormalSelection)
             {
-                Stroke = Brushes.DodgerBlue,
-                StrokeThickness = 2,
-                Fill = new SolidColorBrush(Color.FromArgb(48, 0, 174, 239)),
-                IsHitTestVisible = false
-            };
+                // An empty-space drag starts a marquee. A click without a drag
+                // produces an empty result and clears the current selection.
+                isDrawingMarquee = true;
+                marqueeStart = imagePoint;
 
-            RegionCanvas.Children.Add(rectanglePreview);
-            UpdateRectanglePreview(rectangleStart);
+                marqueePreview = new Rectangle
+                {
+                    Stroke = Brushes.DodgerBlue,
+                    StrokeThickness = 1,
+                    Fill = new SolidColorBrush(Color.FromArgb(40, 30, 144, 255)),
+                    IsHitTestVisible = false
+                };
 
-            CaptureMouse();
-            e.Handled = true;
+                RegionCanvas.Children.Add(marqueePreview);
+                UpdateMarqueePreview(imagePoint);
+
+                CaptureMouse();
+                e.Handled = true;
+                return;
+            }
+
+            if (ToolMode == CanvasToolMode.DrawRectangle)
+            {
+                RegionSelectionClearRequested?.Invoke();
+
+                rectangleStart = imagePoint;
+                isDrawingRectangle = true;
+
+                rectanglePreview = new Polygon
+                {
+                    Stroke = Brushes.DodgerBlue,
+                    StrokeThickness = 2,
+                    Fill = new SolidColorBrush(Color.FromArgb(48, 0, 174, 239)),
+                    IsHitTestVisible = false
+                };
+
+                RegionCanvas.Children.Add(rectanglePreview);
+                UpdateRectanglePreview(rectangleStart);
+
+                CaptureMouse();
+                e.Handled = true;
+            }
         }
 
         private void CubeTile_MouseLeftButtonUp(
             object sender,
             MouseButtonEventArgs e)
         {
+            if (isDrawingMarquee)
+            {
+                if (Cube == null || marqueePreview == null)
+                    return;
+
+                TryGetImageCoordinate(
+                    e.GetPosition(BandImage),
+                    clampToImage: true,
+                    out Point end);
+
+                Rect marqueeBounds = MakeRectangleBounds(marqueeStart, end);
+
+                RegionCanvas.Children.Remove(marqueePreview);
+                marqueePreview = null;
+                isDrawingMarquee = false;
+                ReleaseMouseCapture();
+
+                ImageRegionSelection[] enclosedRegions = regionShapes.Keys
+                    .Where(region => marqueeBounds.Contains(region.Bounds))
+                    .ToArray();
+
+                bool addToExisting =
+                    (Keyboard.Modifiers & ModifierKeys.Control) != 0;
+
+                RegionMarqueeSelectionRequested?.Invoke(
+                    enclosedRegions,
+                    addToExisting);
+
+                e.Handled = true;
+                return;
+            }
+
             if (isDrawingRectangle)
             {
                 if (Cube == null || rectanglePreview == null)
@@ -774,7 +911,6 @@ namespace HSIApp.Controls
 
                     region.SetVertices(RectangleVertices(bounds));
                     RegionCreated?.Invoke(region);
-                    SelectRegion(region);
                 }
 
                 e.Handled = true;
@@ -786,6 +922,7 @@ namespace HSIApp.Controls
                 isMovingRegion = false;
                 activeResizeCorner = -1;
                 verticesAtDragStart = Array.Empty<Point>();
+                verticesAtMoveStart.Clear();
                 ReleaseMouseCapture();
                 e.Handled = true;
             }
@@ -898,12 +1035,33 @@ namespace HSIApp.Controls
 
             if (isMovingRegion)
             {
-                dx = Math.Clamp(dx, -startBounds.Left, Cube.Width - startBounds.Right);
-                dy = Math.Clamp(dy, -startBounds.Top, Cube.Height - startBounds.Bottom);
+                if (verticesAtMoveStart.Count == 0)
+                    return;
 
-                selectedRegion.SetVertices(
-                    verticesAtDragStart.Select(point =>
+                double minDx = double.NegativeInfinity;
+                double maxDx = double.PositiveInfinity;
+                double minDy = double.NegativeInfinity;
+                double maxDy = double.PositiveInfinity;
+
+                foreach (Point[] vertices in verticesAtMoveStart.Values)
+                {
+                    Rect bounds = new(vertices[0], vertices[2]);
+
+                    minDx = Math.Max(minDx, -bounds.Left);
+                    maxDx = Math.Min(maxDx, Cube.Width - bounds.Right);
+                    minDy = Math.Max(minDy, -bounds.Top);
+                    maxDy = Math.Min(maxDy, Cube.Height - bounds.Bottom);
+                }
+
+                dx = Math.Clamp(dx, minDx, maxDx);
+                dy = Math.Clamp(dy, minDy, maxDy);
+
+                foreach ((ImageRegionSelection region, Point[] vertices)
+                         in verticesAtMoveStart)
+                {
+                    region.SetVertices(vertices.Select(point =>
                         new Point(point.X + dx, point.Y + dy)));
+                }
 
                 return;
             }
@@ -949,11 +1107,43 @@ namespace HSIApp.Controls
 
         private void CubeTile_KeyDown(object sender, KeyEventArgs e)
         {
-            if (e.Key != Key.Delete || selectedRegion == null)
+            if (e.Key != Key.Delete)
                 return;
 
-            RegionDeleted?.Invoke(selectedRegion);
+            ImageRegionSelection[] deletableRegions = regionShapes.Keys
+                .Where(region => region.IsSelected && !region.IsLocked)
+                .ToArray();
+
+            if (deletableRegions.Length == 0)
+                return;
+
+            foreach (ImageRegionSelection region in deletableRegions)
+                RegionDeleted?.Invoke(region);
+
             e.Handled = true;
+        }
+
+        private void UpdateMarqueePreview(Point currentPoint)
+        {
+            if (marqueePreview == null || Cube == null)
+                return;
+
+            Rect bounds = MakeRectangleBounds(marqueeStart, currentPoint);
+
+            double scale = Math.Min(
+                RegionCanvas.ActualWidth / Cube.Width,
+                RegionCanvas.ActualHeight / Cube.Height);
+
+            double imageLeft =
+                (RegionCanvas.ActualWidth - Cube.Width * scale) / 2;
+
+            double imageTop =
+                (RegionCanvas.ActualHeight - Cube.Height * scale) / 2;
+
+            Canvas.SetLeft(marqueePreview, imageLeft + bounds.Left * scale);
+            Canvas.SetTop(marqueePreview, imageTop + bounds.Top * scale);
+            marqueePreview.Width = bounds.Width * scale;
+            marqueePreview.Height = bounds.Height * scale;
         }
     }
 }

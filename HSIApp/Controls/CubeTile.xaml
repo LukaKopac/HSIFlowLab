@@ -9,7 +9,7 @@
              MouseLeftButtonDown="CubeTile_MouseLeftButtonDown"
              MouseLeftButtonUp="CubeTile_MouseLeftButtonUp"
              Focusable="True"
-             KeyDown="CubeTile_KeyDown">
+             PreviewKeyDown="CubeTile_KeyDown">
 
     <Border BorderBrush="Gray"
             BorderThickness="1"
