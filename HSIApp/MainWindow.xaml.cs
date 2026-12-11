@@ -54,8 +54,15 @@ namespace HSIApp
 
             CubeCanvasView.PixelHovered += CubeCanvas_PixelHovered;
             CubeCanvasView.PixelHoverEnded += CubeCanvas_PixelHoverEnded;
-            CubeCanvasView.PixelClicked += CubeCanvas_PixelClicked;
+            CubeCanvasView.PointSpectrumRequested +=
+                CubeCanvas_PointSpectrumRequested;
             CubeCanvasView.IsInteractive = Spectrum.IsInteractive;
+
+            CubeCanvasView.RegionSpectrumRequested +=
+                CubeCanvas_RegionSpectrumRequested;
+
+            CubeCanvasView.RegionMaskRequested +=
+                CubeCanvas_RegionMaskRequested;
 
             Spectrum.InteractiveChanged +=
                 Spectrum_InteractiveChanged;
@@ -142,7 +149,7 @@ namespace HSIApp
             Spectrum.ClearCursorSpectrum();
         }
 
-        private void CubeCanvas_PixelClicked(LoadedCube cube, int x, int y)
+        private void CubeCanvas_PointSpectrumRequested(LoadedCube cube, int x, int y)
         {
             float[] spectrum = cube.Cube.GetAverageSpectrum(
                 y,
@@ -556,6 +563,77 @@ namespace HSIApp
         private void NextBand_Click(object sender, RoutedEventArgs e)
         {
             MoveBand(1);
+        }
+
+        private void CubeCanvas_RegionSpectrumRequested(
+            ImageRegionSelection region)
+        {
+            LoadedCube? cube = project.Cubes
+                .FirstOrDefault(candidate => candidate.Id == region.CubeId);
+
+            if (cube == null ||
+                region.Shape != ImageRegionShape.Rectangle ||
+                region.Bounds.IsEmpty)
+            {
+                return;
+            }
+
+            int x = Math.Clamp(
+                (int)Math.Floor(region.Bounds.Left),
+                0,
+                cube.Width - 1);
+
+            int y = Math.Clamp(
+                (int)Math.Floor(region.Bounds.Top),
+                0,
+                cube.Height - 1);
+
+            int width = Math.Clamp(
+                (int)Math.Ceiling(region.Bounds.Right) - x,
+                1,
+                cube.Width - x);
+
+            int height = Math.Clamp(
+                (int)Math.Ceiling(region.Bounds.Bottom) - y,
+                1,
+                cube.Height - y);
+
+            float[] spectrum = cube.Cube.GetAverageRectangleSpectrum(
+                x,
+                y,
+                width,
+                height);
+
+            SpectrumSelection selection = new SpectrumSelection
+            {
+                Id = nextSpectrumId,
+                CubeId = cube.Id,
+                Name = $"Rectangle {nextSpectrumId} ({width} × {height})",
+                X = x,
+                Y = y,
+                Kind = SpectrumSelectionKind.Rectangle,
+                Width = width,
+                Height = height,
+                Wavelengths = cube.Cube.Metadata.Wavelengths,
+                Spectrum = spectrum,
+                Color = spectrumColors[(nextSpectrumId - 1) % spectrumColors.Length]
+            };
+
+            nextSpectrumId++;
+
+            selectedSpectra.Add(selection);
+            SpectrumManager.AddSpectrum(selection);
+            Spectrum.AddSelectedSpectrum(selection);
+            CubeCanvasView.AddSpectrumMarker(selection);
+        }
+
+        private void CubeCanvas_RegionMaskRequested(ImageRegionSelection region)
+        {
+            MessageBox.Show(
+                "The region is ready for masking. The masking operation will be added next.",
+                "Region selected",
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
         }
     }
 }

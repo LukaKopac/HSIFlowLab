@@ -40,5 +40,15 @@
                 Padding="8,4"
                 ToolTip="Fit every cube tile in the canvas"
                 Click="FitAllButton_Click"/>
+
+        <ToggleButton x:Name="RectangleToolButton"
+              HorizontalAlignment="Left"
+              VerticalAlignment="Top"
+              Margin="8"
+              Padding="8,4"
+              Content="Draw rectangle"
+              ToolTip="When enabled, drag on empty image space to create a rectangle. Existing rectangles can always be edited."
+              Checked="RectangleToolButton_Checked"
+              Unchecked="RectangleToolButton_Unchecked"/>
     </Grid>
 </UserControl>

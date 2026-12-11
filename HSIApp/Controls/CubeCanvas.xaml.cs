@@ -29,7 +29,9 @@ namespace HSIApp.Controls
 
         public event Action<LoadedCube, int, int>? PixelHovered;
         public event Action? PixelHoverEnded;
-        public event Action<LoadedCube, int, int>? PixelClicked;
+        public event Action<LoadedCube, int, int>? PointSpectrumRequested;
+        public event Action<ImageRegionSelection>? RegionSpectrumRequested;
+        public event Action<ImageRegionSelection>? RegionMaskRequested;
 
         public CubeCanvas()
         {
@@ -42,12 +44,18 @@ namespace HSIApp.Controls
             DependencyPropertyChangedEventArgs e)
         {
             if (project != null)
+            {
                 project.CanvasCubes.CollectionChanged -= CanvasCubes_CollectionChanged;
+                project.Regions.CollectionChanged -= Regions_CollectionChanged;
+            }
 
             project = DataContext as ProjectViewModel;
 
             if (project != null)
+            {
                 project.CanvasCubes.CollectionChanged += CanvasCubes_CollectionChanged;
+                project.Regions.CollectionChanged += Regions_CollectionChanged;
+            }
 
             RebuildTiles();
         }
@@ -77,6 +85,17 @@ namespace HSIApp.Controls
                     DataContext = cube
                 };
 
+                tile.IsRectangleToolActive =
+                    RectangleToolButton.IsChecked == true;
+
+                tile.RegionCreated += Tile_RegionCreated;
+
+                foreach (ImageRegionSelection region in project.Regions
+                    .Where(region => region.CubeId == cube.Id))
+                {
+                    tile.AddRegion(region);
+                }
+
                 tile.SetBinding(
                     CubeTile.BandIndexProperty,
                     new System.Windows.Data.Binding(
@@ -87,7 +106,10 @@ namespace HSIApp.Controls
 
                 tile.PixelHovered += Tile_PixelHovered;
                 tile.PixelHoverEnded += Tile_PixelHoverEnded;
-                tile.PixelClicked += Tile_PixelClicked;
+                tile.PointSpectrumRequested += Tile_PointSpectrumRequested;
+                tile.RegionDeleted += Tile_RegionDeleted;
+                tile.RegionSpectrumRequested += Tile_RegionSpectrumRequested;
+                tile.RegionMaskRequested += Tile_RegionMaskRequested;
 
                 tiles[cube.Id] = tile;
                 TileCanvas.Children.Add(tile);
@@ -108,9 +130,15 @@ namespace HSIApp.Controls
         {
             foreach ((Guid cubeId, CubeTile tile) in tiles)
             {
+                tile.RegionCreated -= Tile_RegionCreated;
+                tile.ClearRegions();
+
                 tile.PixelHovered -= Tile_PixelHovered;
                 tile.PixelHoverEnded -= Tile_PixelHoverEnded;
-                tile.PixelClicked -= Tile_PixelClicked;
+                tile.PointSpectrumRequested -= Tile_PointSpectrumRequested;
+                tile.RegionDeleted -= Tile_RegionDeleted;
+                tile.RegionSpectrumRequested -= Tile_RegionSpectrumRequested;
+                tile.RegionMaskRequested -= Tile_RegionMaskRequested;
 
                 if (markersByCube.TryGetValue(
                         cubeId,
@@ -135,10 +163,13 @@ namespace HSIApp.Controls
             PixelHoverEnded?.Invoke();
         }
 
-        private void Tile_PixelClicked(LoadedCube cube, int x, int y)
+        private void Tile_PointSpectrumRequested(
+            LoadedCube cube,
+            int x,
+            int y)
         {
             if (IsInteractive)
-                PixelClicked?.Invoke(cube, x, y);
+                PointSpectrumRequested?.Invoke(cube, x, y);
         }
 
         public void AddSpectrumMarker(SpectrumSelection selection)
@@ -386,6 +417,66 @@ namespace HSIApp.Controls
             isPanning = false;
             ImageViewport.ReleaseMouseCapture();
             e.Handled = true;
+        }
+
+        private void Tile_RegionCreated(ImageRegionSelection region)
+        {
+            if (project == null)
+                return;
+
+            project.Regions.Add(region);
+        }
+
+        private void Regions_CollectionChanged(
+            object? sender,
+            NotifyCollectionChangedEventArgs e)
+        {
+            if (project == null)
+                return;
+
+            foreach (CubeTile tile in tiles.Values)
+                tile.ClearRegions();
+
+            foreach (ImageRegionSelection region in project.Regions)
+            {
+                if (tiles.TryGetValue(region.CubeId, out CubeTile? tile))
+                    tile.AddRegion(region);
+            }
+        }
+
+        private void RectangleToolButton_Checked(
+            object sender,
+            RoutedEventArgs e)
+        {
+            SetRectangleToolActive(true);
+        }
+
+        private void RectangleToolButton_Unchecked(
+            object sender,
+            RoutedEventArgs e)
+        {
+            SetRectangleToolActive(false);
+        }
+
+        private void SetRectangleToolActive(bool active)
+        {
+            foreach (CubeTile tile in tiles.Values)
+                tile.IsRectangleToolActive = active;
+        }
+
+        private void Tile_RegionDeleted(ImageRegionSelection region)
+        {
+            project?.Regions.Remove(region);
+        }
+
+        private void Tile_RegionSpectrumRequested(ImageRegionSelection region)
+        {
+            RegionSpectrumRequested?.Invoke(region);
+        }
+
+        private void Tile_RegionMaskRequested(ImageRegionSelection region)
+        {
+            RegionMaskRequested?.Invoke(region);
         }
     }
 }

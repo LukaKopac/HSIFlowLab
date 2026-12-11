@@ -13,6 +13,8 @@ namespace HSIApp.ViewModels
 
         public ObservableCollection<LoadedCube> CanvasCubes { get; } = new();
 
+        public ObservableCollection<ImageRegionSelection> Regions { get; } = new();
+
         private int canvasBandIndex;
 
         public int CanvasBandIndex
@@ -103,6 +105,13 @@ namespace HSIApp.ViewModels
 
             Cubes.Remove(cube);
             CanvasCubes.Remove(cube);
+
+            foreach (ImageRegionSelection region in Regions
+                .Where(region => region.CubeId == cube.Id)
+                .ToList())
+            {
+                Regions.Remove(region);
+            }
 
             if (!wasActive)
                 return;

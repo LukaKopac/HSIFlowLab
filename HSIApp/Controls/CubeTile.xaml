@@ -5,7 +5,11 @@
              MinHeight="100"
              MouseMove="CubeTile_MouseMove"
              MouseLeave="CubeTile_MouseLeave"
-             MouseLeftButtonDown="CubeTile_MouseLeftButtonDown">
+             MouseRightButtonDown="CubeTile_MouseRightButtonDown"
+             MouseLeftButtonDown="CubeTile_MouseLeftButtonDown"
+             MouseLeftButtonUp="CubeTile_MouseLeftButtonUp"
+             Focusable="True"
+             KeyDown="CubeTile_KeyDown">
 
     <Border BorderBrush="Gray"
             BorderThickness="1"
@@ -21,6 +25,10 @@
             <Canvas x:Name="MarkerCanvas"
                     IsHitTestVisible="False"
                     SizeChanged="MarkerCanvas_SizeChanged"/>
+
+            <Canvas x:Name="RegionCanvas"
+                    IsHitTestVisible="False"
+                    SizeChanged="RegionCanvas_SizeChanged"/>
 
             <Border VerticalAlignment="Top"
                     Background="#AA202020"
