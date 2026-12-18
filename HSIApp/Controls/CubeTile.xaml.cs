@@ -274,13 +274,22 @@ namespace HSIApp.Controls
             {
                 ImageRegionSelection region = targetRegion;
 
+                ImageRegionSelection[] targetRegions = region.IsSelected
+                    ? regionShapes.Keys
+                        .Where(candidate => candidate.IsSelected)
+                        .ToArray()
+                    : new[] { region };
+
                 var extractRegionItem = new MenuItem
                 {
                     Header = "Extract average spectrum"
                 };
 
                 extractRegionItem.Click += (_, _) =>
-                    RegionSpectrumRequested?.Invoke(region);
+                {
+                    foreach (ImageRegionSelection candidate in targetRegions)
+                        RegionSpectrumRequested?.Invoke(candidate);
+                };
 
                 var maskItem = new MenuItem
                 {
@@ -291,15 +300,23 @@ namespace HSIApp.Controls
                 maskItem.Click += (_, _) =>
                     RegionMaskRequested?.Invoke(region);
 
+                bool allTargetsLocked = targetRegions.All(candidate => candidate.IsLocked);
+
                 var lockItem = new MenuItem
                 {
-                    Header = region.IsLocked ? "Unlock shape" : "Lock shape"
+                    Header = allTargetsLocked ? "Unlock selected shapes" : "Lock selected shapes"
                 };
 
                 lockItem.Click += (_, _) =>
                 {
-                    region.IsLocked = !region.IsLocked;
-                    lockItem.Header = region.IsLocked ? "Unlock shape" : "Lock shape";
+                    bool newLockedState = !allTargetsLocked;
+
+                    foreach (ImageRegionSelection candidate in targetRegions)
+                        candidate.IsLocked = newLockedState;
+
+                    lockItem.Header = newLockedState
+                        ? "Unlock selected shapes"
+                        : "Lock selected shapes";
                 };
 
                 ImageRegionSelection[] selectedUnlockedRegions = regionShapes.Keys
