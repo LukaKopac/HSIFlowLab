@@ -21,6 +21,8 @@ namespace HSIApp.Models
 
         public Guid CubeId { get; set; }
 
+        public string SourceCubeName { get; set; } = "";
+
         public string Name
         {
             get => name;

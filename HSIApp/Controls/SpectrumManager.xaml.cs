@@ -221,5 +221,31 @@ namespace HSIApp.Controls
 
             e.Handled = true;
         }
+
+        private void ViewSpectrumMetadata_Click(
+            object sender,
+            RoutedEventArgs e)
+        {
+            if (sender is not MenuItem
+                {
+                    DataContext: SpectrumSelection selection
+                })
+            {
+                return;
+            }
+
+            string details =
+                $"Source cube: {selection.SourceCubeName}\n" +
+                $"Cube ID: {selection.CubeId}\n" +
+                $"Type: {selection.Kind}\n" +
+                $"X: {selection.X}, Y: {selection.Y}\n" +
+                $"Width: {selection.Width}, Height: {selection.Height}";
+
+            MessageBox.Show(
+                details,
+                selection.Name,
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
+        }
     }
 }

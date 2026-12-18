@@ -78,6 +78,15 @@
 
                         <Grid Margin="3">
 
+                            <Grid.ContextMenu>
+                                <ContextMenu
+                                    DataContext="{Binding PlacementTarget.DataContext,
+                                                          RelativeSource={RelativeSource Self}}">
+                                    <MenuItem Header="View spectrum metadata"
+                                              Click="ViewSpectrumMetadata_Click" />
+                                </ContextMenu>
+                            </Grid.ContextMenu>
+
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="Auto"/>
@@ -112,16 +121,14 @@
 
                                 </Grid>
 
-                                <TextBlock Text=" (X: "
-                                           Margin="5,0,0,0"/>
+                                <TextBlock Text="  ("
+                                           Foreground="Gray"/>
 
-                                <TextBlock Text="{Binding X}"/>
+                                <TextBlock Text="{Binding SourceCubeName}"
+                                           Foreground="Gray" />
 
-                                <TextBlock Text=", Y: "/>
-
-                                <TextBlock Text="{Binding Y}"/>
-
-                                <TextBlock Text=")"/>
+                                <TextBlock Text=")"
+                                           Foreground="Gray"/>
 
                             </StackPanel>
 

@@ -156,6 +156,7 @@ namespace HSIApp
             {
                 Id = nextSpectrumId,
                 CubeId = cube.Id,
+                SourceCubeName = cube.DisplayName,
                 Name = $"Spectrum {nextSpectrumId}",
                 X = x,
                 Y = y,
@@ -599,7 +600,8 @@ namespace HSIApp
             {
                 Id = nextSpectrumId,
                 CubeId = cube.Id,
-                Name = $"Rectangle {nextSpectrumId} ({width} × {height})",
+                SourceCubeName = cube.DisplayName,
+                Name = $"Spectrum {nextSpectrumId}",
                 X = x,
                 Y = y,
                 Kind = SpectrumSelectionKind.Rectangle,
