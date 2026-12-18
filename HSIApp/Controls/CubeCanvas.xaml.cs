@@ -26,8 +26,6 @@ namespace HSIApp.Controls
         private double panStartX;
         private double panStartY;
 
-        public bool IsInteractive { get; set; } = true;
-
         private bool updatingToolButtons;
 
         public CanvasToolMode CurrentToolMode { get; private set; }
@@ -183,8 +181,7 @@ namespace HSIApp.Controls
             int x,
             int y)
         {
-            if (IsInteractive)
-                PointSpectrumRequested?.Invoke(cube, x, y);
+            PointSpectrumRequested?.Invoke(cube, x, y);
         }
 
         public void AddSpectrumMarker(SpectrumSelection selection)

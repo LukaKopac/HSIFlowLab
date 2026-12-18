@@ -56,16 +56,12 @@ namespace HSIApp
             CubeCanvasView.PixelHoverEnded += CubeCanvas_PixelHoverEnded;
             CubeCanvasView.PointSpectrumRequested +=
                 CubeCanvas_PointSpectrumRequested;
-            CubeCanvasView.IsInteractive = Spectrum.IsInteractive;
 
             CubeCanvasView.RegionSpectrumRequested +=
                 CubeCanvas_RegionSpectrumRequested;
 
             CubeCanvasView.RegionMaskRequested +=
                 CubeCanvas_RegionMaskRequested;
-
-            Spectrum.InteractiveChanged +=
-                Spectrum_InteractiveChanged;
 
             SpectrumManager.SpectrumSelectionChanged +=
                 SpectrumManager_SpectrumSelectionChanged;
@@ -311,11 +307,6 @@ namespace HSIApp
         private static string CsvEscape(string value)
         {
             return $"\"{value.Replace("\"", "\"\"")}\"";
-        }
-
-        private void Spectrum_InteractiveChanged(bool interactive)
-        {
-            CubeCanvasView.IsInteractive = interactive;
         }
 
         private void ToggleCanvasCube_Click(object sender, RoutedEventArgs e)

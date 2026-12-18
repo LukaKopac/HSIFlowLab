@@ -12,25 +12,9 @@ namespace HSIApp.Controls
         private ScottPlot.Plottables.Scatter? cursorSpectrum;
         private Dictionary<SpectrumSelection, ScottPlot.Plottables.Scatter> selectedSpectra = new();
 
-        private bool updatingInteractive = false;
-
-        public event Action<bool>? InteractiveChanged;
-
         public SpectrumViewer()
         {
             InitializeComponent();
-        }
-
-        public bool IsInteractive =>
-            InteractiveCheckBox.IsChecked == true;
-
-        public void SetInteractive(bool interactive)
-        {
-            updatingInteractive = true;
-
-            InteractiveCheckBox.IsChecked = interactive;
-
-            updatingInteractive = false;
         }
 
         public void ClearCursorSpectrum()
@@ -52,8 +36,6 @@ namespace HSIApp.Controls
             int x,
             int y)
         {
-            if (InteractiveCheckBox.IsChecked != true)
-                return;
             
             PixelLabel.Text = $"Pixel: X = {x}, Y = {y}";
 
@@ -141,28 +123,6 @@ namespace HSIApp.Controls
                 selection.Color.A);
 
             SpectrumPlot.Refresh();
-        }
-
-        private void InteractiveCheckBox_Checked(
-            object sender,
-            System.Windows.RoutedEventArgs e)
-        {
-            if (updatingInteractive)
-                return;
-
-            InteractiveChanged?.Invoke(true);
-        }
-
-        private void InteractiveCheckBox_Unchecked(
-            object sender,
-            System.Windows.RoutedEventArgs e)
-        {
-            if (updatingInteractive)
-                return;
-
-            ClearCursorSpectrum();
-
-            InteractiveChanged?.Invoke(false);
         }
 
         public void RemoveSelectedSpectrum(SpectrumSelection selection)
